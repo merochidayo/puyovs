@@ -11,7 +11,10 @@ jobs:
     runs-on: windows-2022
     steps:
     - name: Download Qt SDK
-      run: Invoke-WebRequest -Uri "https://github.com" -OutFile "C:\qt.7z"
+      run: |
+        $repo = "puyonexus/qt-sdk-builder"
+        $file = "qt-windows-5.15.2-x64-msvc-static-release.7z"
+        Invoke-WebRequest -Uri "https://github.com" -OutFile "C:\qt.7z"
     - name: Extract Qt SDK
       run: 7z x C:\qt.7z -oC:\Qt\
     - name: Add Qt SDK to path
