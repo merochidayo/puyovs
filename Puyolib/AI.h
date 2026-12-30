@@ -1,41 +1,42 @@
-#pragma once
+#ifndef AI_H
+#define AI_H
 
-#include "DropPattern.h"
-#include "FieldProp.h"
+#include "fieldProp.h"
+#include "dropPattern.h"
 
-namespace ppvs {
+namespace ppvs
+{
+class player;
+class AI
+{
+    public:
+        AI(player *pl);
+        virtual ~AI();
+        void prepare(movePuyoType mpt,int color1,int color2);
+        void findLargest();
 
-class Player;
+        void setLevel(int lvl);
+        int getLevel() const { return m_level; }
 
-class AI final {
-public:
-	explicit AI(Player* pl);
-	~AI() = default;
+        int bestPos;
+        int bestRot;
+        int bestChain;
+        int timer;
+        bool pinch;
 
-	AI(const AI&) = delete;
-	AI& operator=(const AI&) = delete;
-	AI(AI&&) = delete;
-	AI& operator=(AI&&) = delete;
+    protected:
+    private:
+        int predictChain();
+        int evaluatePlacement(int col, int rot);
+        void setRotation();
+        movePuyoType m_type;
+        posVectorInt m_pos[4];
+        unsigned int m_rotation;
+        int m_color1,m_color2;
+        unsigned int m_bigColor;
+        int m_level;
 
-	void prepare(MovePuyoType mpt, int color1, int color2);
-	void findLargest();
-
-	int m_bestPos = 0;
-	int m_bestRot = 0;
-	int m_bestChain = 0;
-	int m_timer = 0;
-	bool m_pinch = false;
-
-private:
-	int predictChain();
-	void setRotation();
-	MovePuyoType m_type = MovePuyoType::DOUBLET;
-	PosVectorInt m_pos[4] = {};
-	unsigned int m_rotation = 0u;
-	int m_color1 = 0, m_color2 = 0;
-	unsigned int m_bigColor = 0;
-
-	Player* m_player;
+        player *m_player;
 };
-
 }
+#endif // AI_H
