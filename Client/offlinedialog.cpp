@@ -2,11 +2,11 @@
 #include "offlinedialog.h"
 #include "ui_offlinedialog.h"
 #include "common.h"
-#include "../Puyolib/game.h"
-#include "../Puyolib/gameSettings.h"
+#include "../Puyolib/Game.h"
+#include "../Puyolib/GameSettings.h"
 #include "settings.h"
 
-OfflineDialog::OfflineDialog(ppvs::gameSettings *gameSettings, QWidget *parent) :
+OfflineDialog::OfflineDialog(ppvs::GameSettings *gameSettings, QWidget *parent) :
     QDialog(parent), ui(new Ui::OfflineDialog), mModeList(getModeList()), mGameSettings(gameSettings)
 {
     Settings &settings = pvsApp->settings();
@@ -31,17 +31,17 @@ OfflineDialog::~OfflineDialog()
 
 void OfflineDialog::on_PlayButton_clicked()
 {
-    mGameSettings->rulesetInfo.setRules(ui->ModeComboBox->itemData(ui->ModeComboBox->currentIndex(), Qt::UserRole).toInt());
+    mGameSettings->ruleSetInfo.setRules(static_cast<ppvs::Rules>(ui->ModeComboBox->itemData(ui->ModeComboBox->currentIndex(), Qt::UserRole).toInt()));
 
     if(ui->ColorsCheckBox->checkState() == Qt::Checked)
-        mGameSettings->rulesetInfo.colors = ui->ColorsSpinBox->value();
+        mGameSettings->ruleSetInfo.colors = ui->ColorsSpinBox->value();
     else
-        mGameSettings->rulesetInfo.colors = 0;
+        mGameSettings->ruleSetInfo.colors = 0;
 
-    mGameSettings->rulesetInfo.Nplayers = (mGameSettings->rulesetInfo.rulesetType==ENDLESS) ? 1 : ui->PlayersSpinBox->value();
-    mGameSettings->Nhumans = 1;
+    mGameSettings->ruleSetInfo.numPlayers = (mGameSettings->ruleSetInfo.ruleSetType == ppvs::Rules::ENDLESS) ? 1 : ui->PlayersSpinBox->value();
+    mGameSettings->numHumans = 1;
     mGameSettings->startWithCharacterSelect = true;
-    mGameSettings->useCPUplayers = true;
+    mGameSettings->useCpuPlayers = true;
     mGameSettings->cpuLevel = ui->CpuLevelSpinBox->value();
 
     accept();
