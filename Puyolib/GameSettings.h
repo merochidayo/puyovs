@@ -73,6 +73,7 @@ struct GameSettings {
 	bool startWithCharacterSelect;
 	bool pickColors;
 	bool useCpuPlayers; // This is set for testing or endless
+    int cpuLevel = 5;
 	bool spectating; // Set on if player intends to spectate match
 	int showNames; // For replays, 0=show all, 1=not p1, 2=hide all
 
