@@ -1,10 +1,10 @@
 #include "AI.h"
-#include "player.h"
+#include "Player.h"
 #include <algorithm>
 #include <cmath>
 
 namespace ppvs{
-AI::AI(player* pl)
+AI::AI(Player* pl)
 {
     m_player = pl;
     bestPos = 0;
@@ -12,7 +12,7 @@ AI::AI(player* pl)
     bestChain = 0;
     timer = 0;
     pinch = false;
-    m_level = 10; // デフォルト最高レベル（UI連携前は10で動作）
+    m_level = 10;
 }
 
 AI::~AI()
@@ -26,19 +26,19 @@ void AI::setLevel(int lvl)
     m_level = lvl;
 }
 
-void AI::prepare(movePuyoType mpt, int color1, int color2)
+void AI::prepare(MovePuyoType mpt, int color1, int color2)
 {
     m_type = mpt;
     m_color1 = color1;
     m_color2 = color2;
     m_bigColor = color1;
     timer = 0;
-    m_player->controls.Down = 0;
+    m_player->m_controls.Down = 0;
 }
 
 void AI::findLargest()
 {
-    fieldProp prop = m_player->activeField->getProperties();
+    FieldProp prop = m_player->m_activeField->getProperties();
     int bestScore = -999999;
     int maxChainFound = 0;
 
@@ -61,7 +61,7 @@ void AI::findLargest()
         int h = 0;
         for (int y = 0; y < prop.gridY; y++)
         {
-            if (!m_player->activeField->isEmpty(x, y))
+            if (!m_player->m_activeField->isEmpty(x, y))
                 h = y + 1;
         }
         colHeights[x] = h;
@@ -78,7 +78,7 @@ void AI::findLargest()
 
         for (int j = 0; j < 4; j++)
         {
-            if (m_type != BIG)
+            if (m_type != MovePuyoType::BIG)
                 m_rotation = j;
             else
                 m_color1 = j;
@@ -101,24 +101,22 @@ void AI::findLargest()
             int score = evaluatePlacement(i, j);
 
             // レベルに応じた発火判断（目標連鎖数）
-            int targetChain = 2 + (m_level - 1); // Lv2:3連鎖 〜 Lv10:11連鎖
-            if (isDanger) targetChain = 2;       // ピンチ時は2連鎖以上ですぐ発火
+            int targetChain = 2 + (m_level - 1);
+            if (isDanger) targetChain = 2;
 
             if (chain >= targetChain)
             {
-                // 目標連鎖に達した、またはピンチなら高得点で発火
                 score += chain * 5000;
             }
             else if (chain > 0)
             {
-                // 目標未満の暴発（単発〜小連鎖）は高レベルほど強く避ける
                 if (m_level >= 5 && !isDanger)
                     score -= (targetChain - chain) * (m_level * 120);
                 else
                     score += chain * 150;
             }
 
-            // レベルに応じた思考の揺らぎ（低レベルほどミスをする）
+            // レベルに応じた思考の揺らぎ
             if (m_level < 10)
             {
                 int noiseRange = (10 - m_level) * 45;
@@ -140,15 +138,15 @@ void AI::findLargest()
 
 int AI::evaluatePlacement(int col, int rot)
 {
-    fieldProp prop = m_player->activeField->getProperties();
+    FieldProp prop = m_player->m_activeField->getProperties();
     int maxheight = prop.gridY;
     bool moveUp[4];
-    posVectorInt tempPos[4];
+    PosVectorInt tempPos[4];
     int colors[4];
 
     int n = 2;
-    if (m_type == TRIPLET || m_type == TRIPLETR) n = 3;
-    else if (m_type == QUADRUPLET || m_type == BIG) n = 4;
+    if (m_type == MovePuyoType::TRIPLET || m_type == MovePuyoType::TRIPLETR) n = 3;
+    else if (m_type == MovePuyoType::QUADRUPLET || m_type == MovePuyoType::BIG) n = 4;
 
     for (int k = 0; k < n; k++)
     {
@@ -165,7 +163,7 @@ int AI::evaluatePlacement(int col, int rot)
         int i = 0;
         tempPos[k].x = m_pos[k].x;
         tempPos[k].y = m_pos[k].y;
-        while (m_player->activeField->isEmpty(m_pos[k].x, m_pos[k].y - i) && i < maxheight)
+        while (m_player->m_activeField->isEmpty(m_pos[k].x, m_pos[k].y - i) && i < maxheight)
         {
             tempPos[k].x = m_pos[k].x;
             tempPos[k].y = m_pos[k].y - i;
@@ -176,29 +174,29 @@ int AI::evaluatePlacement(int col, int rot)
 
     colors[0] = m_color1;
     colors[1] = m_color2;
-    if (m_type == TRIPLETR)
+    if (m_type == MovePuyoType::TRIPLETR)
     {
         colors[1] = m_color1;
         colors[2] = m_color2;
     }
-    else if (m_type == BIG)
+    else if (m_type == MovePuyoType::BIG)
     {
         colors[0] = colors[1] = colors[2] = colors[3] = m_color1;
     }
 
     int score = 0;
 
-    // 1. 窒息ペナルティ（左から3列目・4列目＝インデックス2,3を高くしすぎない）
+    // 1. 窒息ペナルティ
     for (int k = 0; k < n; k++)
     {
-        if (tempPos[k].y >= maxheight - 2) return -50000; // 窒息手は絶対回避
+        if (tempPos[k].y >= maxheight - 2) return -50000;
         if ((tempPos[k].x == 2 || tempPos[k].x == 3) && tempPos[k].y >= maxheight - 5)
         {
             score -= (tempPos[k].y - (maxheight - 6)) * (80 * m_level);
         }
     }
 
-    // 2. 同色連結評価（2個〜3個繋げて連鎖の種を作る）
+    // 2. 同色連結評価
     int dx[4] = {-1, 1, 0, 0};
     int dy[4] = {0, 0, -1, 1};
 
@@ -209,22 +207,20 @@ int AI::evaluatePlacement(int col, int rot)
         int c = colors[k];
         int sameColorNeighbors = 0;
 
-        // 既存フィールドの隣接ぷよとの色一致チェック
         for (int d = 0; d < 4; d++)
         {
             int nx = cx + dx[d];
             int ny = cy + dy[d];
             if (nx >= 0 && nx < prop.gridX && ny >= 0 && ny < maxheight)
             {
-                if (!m_player->activeField->isEmpty(nx, ny) &&
-                    m_player->activeField->getColor(nx, ny) == c)
+                if (!m_player->m_activeField->isEmpty(nx, ny) &&
+                    m_player->m_activeField->getColor(nx, ny) == c)
                 {
                     sameColorNeighbors++;
                 }
             }
         }
 
-        // 今回落とすペア同士の隣接チェック
         for (int m = 0; m < n; m++)
         {
             if (k == m) continue;
@@ -234,12 +230,11 @@ int AI::evaluatePlacement(int col, int rot)
             }
         }
 
-        // 2連結・3連結を推奨（高レベルほど連鎖構築を重視）
         if (sameColorNeighbors == 1) score += 60 + (m_level * 15);
         else if (sameColorNeighbors == 2) score += 130 + (m_level * 25);
     }
 
-    // 3. 地形バランス評価（端を高く、中央の窒息列を低く保つU字・階段構築）
+    // 3. 地形バランス評価
     for (int k = 0; k < n; k++)
     {
         int x = tempPos[k].x;
@@ -263,21 +258,21 @@ void AI::setRotation()
     m_pos[2].x = 0; m_pos[2].y = 0;
     m_pos[3].x = 0; m_pos[3].y = 0;
 
-    if (m_type == DOUBLET || m_type == TRIPLET)
+    if (m_type == MovePuyoType::DOUBLET || m_type == MovePuyoType::TRIPLET)
     {
         if (m_rotation == 0) { m_pos[1].x = m_pos[0].x; m_pos[1].y = m_pos[0].y + 1; }
         else if (m_rotation == 1) { m_pos[1].x = m_pos[0].x + 1; m_pos[1].y = m_pos[0].y; }
         else if (m_rotation == 2) { m_pos[1].x = m_pos[0].x; m_pos[1].y = m_pos[0].y - 1; }
         else if (m_rotation == 3) { m_pos[1].x = m_pos[0].x - 1; m_pos[1].y = m_pos[0].y; }
     }
-    if (m_type == TRIPLET)
+    if (m_type == MovePuyoType::TRIPLET)
     {
         if (m_rotation == 1) { m_pos[2].x = m_pos[0].x; m_pos[2].y = m_pos[0].y + 1; }
         else if (m_rotation == 2) { m_pos[2].x = m_pos[0].x + 1; m_pos[2].y = m_pos[0].y; }
         else if (m_rotation == 3) { m_pos[2].x = m_pos[0].x; m_pos[2].y = m_pos[0].y - 1; }
         else if (m_rotation == 0) { m_pos[2].x = m_pos[0].x - 1; m_pos[2].y = m_pos[0].y; }
     }
-    if (m_type == QUADRUPLET || m_type == BIG)
+    if (m_type == MovePuyoType::QUADRUPLET || m_type == MovePuyoType::BIG)
     {
         m_pos[1].x = m_pos[0].x + 1; m_pos[1].y = m_pos[0].y;
         m_pos[2].x = m_pos[0].x; m_pos[2].y = m_pos[0].y + 1;
@@ -288,10 +283,10 @@ void AI::setRotation()
 int AI::predictChain()
 {
     int i = 0;
-    fieldProp prop = m_player->activeField->getProperties();
+    FieldProp prop = m_player->m_activeField->getProperties();
     int maxheight = prop.gridY;
     bool moveUp[4];
-    posVectorInt tempPos[4];
+    PosVectorInt tempPos[4];
     int colors[4];
 
     for (int k = 0; k < 4; k++)
@@ -300,12 +295,12 @@ int AI::predictChain()
     }
 
     int n = 2;
-    if (m_type == TRIPLET || m_type == TRIPLETR)
+    if (m_type == MovePuyoType::TRIPLET || m_type == MovePuyoType::TRIPLETR)
     {
         n = 3;
         tempPos[3].x = -1; tempPos[3].y = -1;
     }
-    else if (m_type == QUADRUPLET || m_type == BIG)
+    else if (m_type == MovePuyoType::QUADRUPLET || m_type == MovePuyoType::BIG)
     {
         n = 4;
     }
@@ -328,7 +323,7 @@ int AI::predictChain()
     for (int k = 0; k < n; k++)
     {
         i = 0;
-        while (m_player->activeField->isEmpty(m_pos[k].x, m_pos[k].y - i) && i < maxheight)
+        while (m_player->m_activeField->isEmpty(m_pos[k].x, m_pos[k].y - i) && i < maxheight)
         {
             tempPos[k].x = m_pos[k].x;
             tempPos[k].y = m_pos[k].y - i;
@@ -339,24 +334,24 @@ int AI::predictChain()
 
     colors[0] = m_color1;
     colors[1] = m_color2;
-    if (m_type == TRIPLETR)
+    if (m_type == MovePuyoType::TRIPLETR)
     {
         colors[1] = m_color1;
         colors[2] = m_color2;
     }
-    else if (m_type == QUADRUPLET)
+    else if (m_type == MovePuyoType::QUADRUPLET)
     {
         if (m_rotation == 0) { colors[0] = m_color2; colors[1] = m_color2; colors[2] = m_color1; colors[3] = m_color1; }
         else if (m_rotation == 1) { colors[0] = m_color2; colors[1] = m_color1; colors[2] = m_color2; colors[3] = m_color1; }
         else if (m_rotation == 2) { colors[0] = m_color1; colors[1] = m_color1; colors[2] = m_color2; colors[3] = m_color2; }
         else if (m_rotation == 3) { colors[0] = m_color1; colors[1] = m_color2; colors[2] = m_color1; colors[3] = m_color2; }
     }
-    else if (m_type == BIG)
+    else if (m_type == MovePuyoType::BIG)
     {
         colors[0] = colors[1] = colors[2] = colors[3] = m_color1;
     }
 
-    int out = m_player->activeField->virtualChain(tempPos, n, colors);
+    int out = m_player->m_activeField->virtualChain(tempPos, n, colors);
     return out;
 }
 }
