@@ -71,6 +71,7 @@ Player::Player(const PlayerType type, const int playerNum, const int totalPlayer
 	// Give CPU an AI
 	if (m_type == CPU) {
 		m_cpuAi = new AI(this);
+		m_cpuAi->setLevel(m_currentGame->m_settings->cpuLevel);
 	}
 
 	// TEMP: in online version, other players must inform each-other from their randomSeedFever
@@ -1195,41 +1196,56 @@ void Player::prepare()
 
 void Player::cpuMove()
 {
-	// Get current rotation
-	if (m_movePuyo.getType() == MovePuyoType::BIG) {
-		if (m_movePuyo.getColorBig() != m_cpuAi->m_bestRot) {
-			m_controls.m_a = m_cpuAi->m_timer % 12;
-		}
-	} else {
-		if (static_cast<int>(m_movePuyo.getRotation()) != m_cpuAi->m_bestRot) {
-			m_controls.m_a = m_cpuAi->m_timer % 12;
-		}
+	int lvl = m_cpuAi->getLevel(); // 1〜10
+
+	// レベルに応じた操作スピード（フレーム数）設定
+	int moveDelay = std::max(2, 45 - (lvl - 1) * 4);
+	int dropDelay = std::max(6, 75 - (lvl - 1) * 7);
+	int rotInterval = std::max(3, 14 - lvl);
+
+	// 回転操作
+	if (m_movePuyo.getType() != MovePuyoType::BIG)
+	{
+		if (m_movePuyo.getRotation() != m_cpuAi->bestRot)
+			m_controls.A = (m_cpuAi->timer % rotInterval == 1) ? 1 : 0;
+		else
+			m_controls.A = 0;
+	}
+	else
+	{
+		if (m_movePuyo.getColorBig() != m_cpuAi->bestRot)
+			m_controls.A = (m_cpuAi->timer % rotInterval == 1) ? 1 : 0;
+		else
+			m_controls.A = 0;
 	}
 
-	if (m_cpuAi->m_timer > 30) {
-		m_controls.m_down++;
-	}
+	// 目的の列と回転が揃ったら、高レベルほど即座に高速落下（Down）を開始する
+	bool aligned = (m_movePuyo.getPosX1() == m_cpuAi->bestPos) &&
+	               ((m_movePuyo.getType() != MovePuyoType::BIG && m_movePuyo.getRotation() == m_cpuAi->bestRot) ||
+	                (m_movePuyo.getType() == MovePuyoType::BIG && m_movePuyo.getColorBig() == m_cpuAi->bestRot));
 
-	m_cpuAi->m_timer++;
+	if (aligned && m_cpuAi->timer > moveDelay)
+		m_controls.Down++;
+	else if (m_cpuAi->timer > dropDelay)
+		m_controls.Down++;
 
-	if (m_movePuyo.getPosX1() == m_cpuAi->m_bestPos) {
-		m_controls.m_a = 0;
-		m_controls.m_left = 0;
-		m_controls.m_right = 0;
+	m_cpuAi->timer++;
+
+	if (m_movePuyo.getPosX1() == m_cpuAi->bestPos)
+	{
+		m_controls.Left = 0;
+		m_controls.Right = 0;
 		return;
 	}
 
-	if (m_movePuyo.getPosX1() < m_cpuAi->m_bestPos && m_cpuAi->m_timer > 10) {
-		m_controls.m_right++;
-	}
-
-	if (m_movePuyo.getPosX1() > m_cpuAi->m_bestPos && m_cpuAi->m_timer > 10) {
-		m_controls.m_left++;
-	}
-
-	if (m_controls.m_left > 0 && m_controls.m_right > 0) {
-		m_controls.m_left = 0;
-		m_controls.m_right = 0;
+	if (m_movePuyo.getPosX1() < m_cpuAi->bestPos && m_cpuAi->timer > moveDelay)
+		m_controls.Right++;
+	if (m_movePuyo.getPosX1() > m_cpuAi->bestPos && m_cpuAi->timer > moveDelay)
+		m_controls.Left++;
+	if (m_controls.Left > 0 && m_controls.Right > 0)
+	{
+		m_controls.Left = 0;
+		m_controls.Right = 0;
 	}
 }
 
